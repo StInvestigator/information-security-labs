@@ -1,0 +1,55 @@
+:root {
+    --app-bg: #070a12;
+    --card-bg: #0f1724;
+    --muted: #9aa7bf;
+    --accent: #2a7bd4
+}
+
+body {
+    background: linear-gradient(180deg, #060812 0%, #0b1220 100%);
+}
+
+.app-wrapper {
+    background: transparent;
+}
+
+.topbar {
+    background: rgba(6, 10, 18, 0.45);
+    backdrop-filter: blur(6px);
+}
+
+.card-custom {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01));
+    border: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.btn-primary {
+    background-color: var(--accent);
+    border-color: var(--accent);
+}
+
+.form-control:focus {
+    box-shadow: 0 0 0 0.2rem rgba(42, 123, 212, 0.18);
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.lab-badge {
+    background: linear-gradient(90deg, rgba(42, 123, 212, 0.12), rgba(42, 123, 212, 0.08));
+    color: var(--accent);
+    border: 1px solid rgba(42, 123, 212, 0.12);
+}
+
+pre.sequence {
+    max-height: 240px;
+    overflow: auto;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 12px;
+    border-radius: 6px;
+}
+
+.text-gray{
+    color: #9aa7bf;
+}
