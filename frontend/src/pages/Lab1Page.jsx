@@ -1,10 +1,10 @@
 import React, {useEffect, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
+import DownloadButton from "../components/DownloadButton.jsx";
 
 export default function Lab1Page() {
     const navigate = useNavigate();
 
-    // defaults as requested
     const [form, setForm] = useState({
         numbersCount: 10, a: 512, c: 144, m: 2097151, x0: 3
     });
@@ -13,6 +13,7 @@ export default function Lab1Page() {
     const [running, setRunning] = useState(false);
     const [result, setResult] = useState(null);
     const [showAll, setShowAll] = useState(false);
+    const [payload, setPayload] = useState({});
 
     useEffect(() => {
         runLab();
@@ -35,15 +36,16 @@ export default function Lab1Page() {
     }
 
     async function runLab() {
-        const payload = {
+         const loc_payload = {
             numbersCount: parseInt(form.numbersCount, 10),
             a: parseInt(form.a, 10),
             c: parseInt(form.c, 10),
             m: parseInt(form.m, 10),
             x0: parseInt(form.x0, 10)
         };
+         setPayload(loc_payload)
 
-        const validation = validate(payload);
+        const validation = validate(loc_payload);
         setErrors(validation);
         if (Object.keys(validation).length > 0) {
             return;
@@ -54,7 +56,7 @@ export default function Lab1Page() {
 
         try {
             const resp = await fetch('/api/lab1/run', {
-                method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+                method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(loc_payload)
             });
             if (!resp.ok) {
                 const text = await resp.text();
@@ -166,12 +168,27 @@ export default function Lab1Page() {
                                     (showing {showAll ? result.sequence.length : Math.min(50, result.sequence.length)}):</strong>
                                 </div>
                                 <button className="btn btn-sm btn-outline-light me-2"
-                                        onClick={() => setShowAll(!showAll)}>{showAll ? 'Hide' : 'Show all'}</button>
+                                        onClick={() => setShowAll(!showAll)}>{showAll ? 'Show 50' : 'Show all'}</button>
                             </div>
 
                             <pre className="sequence text-white small">
                                 {result.sequence && result.sequence.length > 0 ? (showAll ? result.sequence.join('\n') : result.sequence.slice(0, 50).join('\n')) : 'Empty'}
                             </pre>
+                        </div>
+                        <div className="mb-2">
+                            <DownloadButton
+                                data={"Generator parameters:\n" +
+                                    "n = " + payload.numbersCount + "\n" +
+                                    "a = " + payload.a + "\n" +
+                                    "c = " + payload.c + "\n" +
+                                    "m = " + payload.m + "\n" +
+                                    "x0 = " + payload.x0 + "\n" +
+                                    "\nGenerated sequence:\n" + result.sequence.join('\n')
+                                }
+                                filename={"pseudorand_" + payload.numbersCount + "_" + payload.a + "_" + payload.c + "_" + payload.m + "_" + payload.x0 + ".txt"}
+                                mimeType={"text/plain"}
+                                buttonText={"Save results to file"}
+                            />
                         </div>
                     </div>)}
                 </div>

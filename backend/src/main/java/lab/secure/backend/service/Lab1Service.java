@@ -38,7 +38,7 @@ public class Lab1Service {
     }
 
     public Long calculatePeriodOfPseudoRandomSequenceGenerator(Integer a, Integer c, Integer m, Long x0) {
-        Long cnt = 0L;
+        long cnt = 0L;
         Long next = x0;
         do {
             next = generatePseudoRandomSequence(1, a, c, m, next).get(0);

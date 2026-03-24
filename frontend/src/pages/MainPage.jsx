@@ -17,13 +17,13 @@ export default function MainPage() {
                     <LabCard lab={2} enabled={true} description={"MD5 hashing algorithm"} />
                 </div>
                 <div className="col-sm-6 col-md-4 col-lg-3">
-                    <LabCard lab={3} enabled={false} description={"There will be a description later"} />
+                    <LabCard lab={3} enabled={true} description={"RC5 cipher algorithm"} />
                 </div>
                 <div className="col-sm-6 col-md-4 col-lg-3">
-                    <LabCard lab={4} enabled={false} description={"There will be a description later"} />
+                    <LabCard lab={4} enabled={true} description={"RSA cipher algorithm"} />
                 </div>
                 <div className="col-sm-6 col-md-4 col-lg-3">
-                    <LabCard lab={5} enabled={false} description={"There will be a description later"} />
+                    <LabCard lab={5} enabled={true} description={"DSS Digital Signature"} />
                 </div>
             </div>
         </div>

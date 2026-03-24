@@ -3,20 +3,15 @@ package lab.secure.backend;
 import lab.secure.backend.dto.lab2.Lab2Response;
 import lab.secure.backend.service.Lab2Service;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockMultipartFile;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class Lab2ServiceTest {
 
     private final Lab2Service service = new Lab2Service();
-
-    @TempDir
-    Path tempDir;
 
     @Test
     void md5_shouldReturnCorrectHash_forEmptyString() {
@@ -38,80 +33,6 @@ class Lab2ServiceTest {
     }
 
     @Test
-    void hashFile_shouldReturnCorrectHash() throws IOException {
-        Path file = tempDir.resolve("test.txt");
-        Files.writeString(file, "abc");
-
-        String hash = service.hashFile(file);
-
-        assertEquals("900150983cd24fb0d6963f7d28e17f72", hash);
-    }
-
-    @Test
-    void hashMessageAndSave_shouldCreateFileAndSaveHash() throws IOException {
-        Path output = tempDir.resolve("subdir/hash.txt");
-
-        String hash = service.hashMessageAndSave("abc", output);
-
-        assertTrue(Files.exists(output));
-        assertEquals("900150983cd24fb0d6963f7d28e17f72", hash);
-        assertEquals(hash, Files.readString(output));
-    }
-
-    @Test
-    void hashFileAndSave_shouldCreateMd5File() throws IOException {
-        Path file = tempDir.resolve("file.txt");
-        Files.writeString(file, "abc");
-
-        String hash = service.hashFileAndSave(file);
-
-        Path md5File = Path.of(file + ".md5");
-
-        assertTrue(Files.exists(md5File));
-        assertEquals("900150983cd24fb0d6963f7d28e17f72", hash);
-        assertEquals(hash, Files.readString(md5File));
-    }
-
-    @Test
-    void verifyFile_shouldReturnGood_whenHashMatches() throws IOException {
-        Path file = tempDir.resolve("file.txt");
-        Files.writeString(file, "abc");
-
-        service.hashFileAndSave(file);
-
-        Lab2Response response = service.verifyFile(file);
-
-        assertEquals("900150983cd24fb0d6963f7d28e17f72", response.hash);
-        assertEquals("File is good", response.text);
-    }
-
-    @Test
-    void verifyFile_shouldReturnDamaged_whenHashDoesNotMatch() throws IOException {
-        Path file = tempDir.resolve("file.txt");
-        Files.writeString(file, "abc");
-
-        service.hashFileAndSave(file);
-
-        Files.writeString(file, "modified");
-
-        Lab2Response response = service.verifyFile(file);
-
-        assertEquals("900150983cd24fb0d6963f7d28e17f72", response.hash);
-        assertEquals("File is damaged or modified", response.text);
-    }
-
-    @Test
-    void verifyFile_shouldReturnError_whenHashFileMissing() throws IOException {
-        Path file = tempDir.resolve("file.txt");
-        Files.writeString(file, "abc");
-
-        Lab2Response response = service.verifyFile(file);
-
-        assertEquals("-", response.hash);
-        assertEquals("There is no hash for this path", response.text);
-    }
-
-    @Test
     void streamingAndRegularMd5_shouldProduceSameResult() {
         String message = "Streaming test message";
 
@@ -123,5 +44,116 @@ class Lab2ServiceTest {
         String streamed = streaming.finish();
 
         assertEquals(normal, streamed);
+    }
+
+    @Test
+    void shouldCalculateCorrectMD5ForFile() throws Exception {
+        String content = "hello world";
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "test.txt",
+                "text/plain",
+                content.getBytes(StandardCharsets.UTF_8)
+        );
+
+        String hash = service.hashFile(file);
+
+        // MD5("hello world")
+        assertEquals("5eb63bbbe01eeed093cb22bb8f5acdc3", hash);
+    }
+
+    @Test
+    void shouldReturnDifferentHashesForDifferentFiles() throws Exception {
+        MockMultipartFile file1 = new MockMultipartFile(
+                "file",
+                "a.txt",
+                "text/plain",
+                "abc".getBytes(StandardCharsets.UTF_8)
+        );
+
+        MockMultipartFile file2 = new MockMultipartFile(
+                "file",
+                "b.txt",
+                "text/plain",
+                "abcd".getBytes(StandardCharsets.UTF_8)
+        );
+
+        String hash1 = service.hashFile(file1);
+        String hash2 = service.hashFile(file2);
+
+        assertNotEquals(hash1, hash2);
+    }
+
+    @Test
+    void shouldVerifyFileWhenHashMatches() throws Exception {
+        String content = "secure data";
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "data.txt",
+                "text/plain",
+                content.getBytes(StandardCharsets.UTF_8)
+        );
+
+        String correctHash = service.hashFile(file);
+
+        MockMultipartFile hashFile = new MockMultipartFile(
+                "hashFile",
+                "hash.md5",
+                "text/plain",
+                correctHash.getBytes(StandardCharsets.UTF_8)
+        );
+
+        Lab2Response response = service.verifyFile(file, hashFile);
+
+        assertEquals(correctHash, response.hash);
+        assertEquals("File is good", response.text);
+    }
+
+    @Test
+    void shouldDetectModifiedFile() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "data.txt",
+                "text/plain",
+                "original content".getBytes(StandardCharsets.UTF_8)
+        );
+
+        MockMultipartFile wrongHashFile = new MockMultipartFile(
+                "hashFile",
+                "hash.md5",
+                "text/plain",
+                "0000000000000000".getBytes(StandardCharsets.UTF_8)
+        );
+
+        Lab2Response response = service.verifyFile(file, wrongHashFile);
+
+        assertEquals("0000000000000000", response.hash);
+        assertEquals("File is damaged or modified", response.text);
+    }
+
+    @Test
+    void verifyShouldBeCaseInsensitive() throws Exception {
+        String content = "case test";
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "data.txt",
+                "text/plain",
+                content.getBytes(StandardCharsets.UTF_8)
+        );
+
+        String correctHash = service.hashFile(file).toUpperCase();
+
+        MockMultipartFile hashFile = new MockMultipartFile(
+                "hashFile",
+                "hash.md5",
+                "text/plain",
+                correctHash.getBytes(StandardCharsets.UTF_8)
+        );
+
+        Lab2Response response = service.verifyFile(file, hashFile);
+
+        assertEquals("File is good", response.text);
     }
 }

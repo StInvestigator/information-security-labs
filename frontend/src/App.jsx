@@ -6,6 +6,9 @@ import Lab1Page from './pages/Lab1Page';
 import ComingSoon from './pages/ComingSoon';
 import NotFound from './pages/NotFound';
 import Lab2Page from "./pages/Lab2Page.jsx";
+import Lab3Page from "./pages/Lab3Page.jsx";
+import Lab4Page from "./pages/Lab4Page.jsx";
+import Lab5Page from "./pages/Lab5Page.jsx";
 
 export default function App() {
     return (
@@ -17,9 +20,9 @@ export default function App() {
                         <Route path="/" element={<MainPage />} />
                         <Route path="/lab1" element={<Lab1Page />} />
                         <Route path="/lab2" element={<Lab2Page />} />
-                        <Route path="/lab3" element={<ComingSoon lab={3} />} />
-                        <Route path="/lab4" element={<ComingSoon lab={4} />} />
-                        <Route path="/lab5" element={<ComingSoon lab={5} />} />
+                        <Route path="/lab3" element={<Lab3Page />} />
+                        <Route path="/lab4" element={<Lab4Page />} />
+                        <Route path="/lab5" element={<Lab5Page />} />
                         <Route path="*" element={<NotFound />} />
                     </Routes>
                 </main>

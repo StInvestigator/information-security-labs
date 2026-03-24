@@ -24,7 +24,7 @@ public class Lab1Controller {
                 request.x0
         );
 
-        lab1Service.writeLongListToFile(sequence, "lab1\\pseudo_random_numbers.txt");
+//        lab1Service.writeLongListToFile(sequence, "lab1\\pseudo_random_numbers.txt");
 
         var period = lab1Service.calculatePeriodOfPseudoRandomSequenceGenerator(
                 request.a,

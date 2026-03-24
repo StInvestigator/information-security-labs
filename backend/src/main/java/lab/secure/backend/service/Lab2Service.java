@@ -2,14 +2,13 @@ package lab.secure.backend.service;
 
 import lab.secure.backend.dto.lab2.Lab2Response;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 @Service
 public class Lab2Service {
@@ -135,10 +134,10 @@ public class Lab2Service {
         return hex.toString();
     }
 
-    public String hashFile(Path filePath) throws IOException {
+    public String hashFile(MultipartFile file) throws IOException {
         StreamingMD5 md5 = new StreamingMD5();
 
-        try (InputStream is = Files.newInputStream(filePath)) {
+        try (InputStream is = file.getInputStream()) {
             byte[] buffer = new byte[8192];
             int read;
             while ((read = is.read(buffer)) != -1) {
@@ -149,36 +148,18 @@ public class Lab2Service {
         return md5.finish();
     }
 
-    public String hashMessageAndSave(String message, Path outputFile) throws IOException {
-        String hash = md5(message);
-        Path parent = outputFile.getParent();
-        if (parent != null && !Files.exists(parent)) {
-            Files.createDirectories(parent);
+
+    public Lab2Response verifyFile(MultipartFile file, MultipartFile hashFile) throws IOException {
+        if(hashFile.getBytes().length > 32){
+            return new Lab2Response("-", "Wrong hash file format");
         }
-        Files.writeString(outputFile, hash);
-        return hash;
-    }
-
-    public String hashFileAndSave(Path filePath) throws IOException {
-        String hash = hashFile(filePath);
-        Path hashFile = Path.of(filePath + ".md5");
-        Files.writeString(hashFile, hash);
-        return hash;
-    }
-
-    public Lab2Response verifyFile(Path filePath) throws IOException {
-        Path hashFile = Path.of(filePath.toString() + ".md5");
-
-        if (!Files.exists(hashFile)) {
-            return new Lab2Response("-","There is no hash for this path");
+        byte[] bytes = hashFile.getBytes();
+        String expected = new String(bytes, StandardCharsets.UTF_8);
+        String actual = hashFile(file);
+        if (expected.equalsIgnoreCase(actual)) {
+            return new Lab2Response(expected, "File is good");
         } else {
-            String expected = Files.readString(hashFile).trim();
-            String actual = hashFile(filePath);
-            if (expected.equalsIgnoreCase(actual)) {
-                return new Lab2Response(expected,"File is good");
-            } else {
-                return new Lab2Response(expected,"File is damaged or modified");
-            }
+            return new Lab2Response(expected, "File is damaged or modified");
         }
     }
 
