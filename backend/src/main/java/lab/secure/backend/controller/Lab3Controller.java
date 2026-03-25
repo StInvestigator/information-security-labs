@@ -26,7 +26,6 @@ public class Lab3Controller {
             @RequestParam("file") MultipartFile file,
             @RequestParam("password") String password
     ) throws IOException {
-
         Lab3Service.GeneratedFile result = lab3Service.encryptFile(file, password);
 
         StreamingResponseBody stream = out -> {

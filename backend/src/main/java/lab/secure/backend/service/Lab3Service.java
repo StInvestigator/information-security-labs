@@ -1,7 +1,5 @@
 package lab.secure.backend.service;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -17,14 +15,13 @@ import java.util.Arrays;
 @Service
 public class Lab3Service {
 
-    private static final int WORD_SIZE_BYTES = 8;
+    private static final int WORD_SIZE_BYTES = 8; // w = 64
     private static final int BLOCK_SIZE_BYTES = 16;
     private static final int ROUNDS = 20;
     private static final int SUBKEYS_COUNT = 2 * (ROUNDS + 1);
 
-    private static final long P64 = 0xB7E151628AED2A6BL;
-    private static final long Q64 = 0x9E3779B97F4A7C15L;
-    private static final Logger log = LoggerFactory.getLogger(Lab3Service.class);
+    private static final long P64 = 0xB7E151628AED2A6BL; // Odd((e - 2) * 2^w)
+    private static final long Q64 = 0x9E3779B97F4A7C15L; // Odd((φ - 1) * 2^w)
 
     private final Lab1Service lab1Service;
     private final Lab2Service lab2Service;
@@ -55,35 +52,22 @@ public class Lab3Service {
 
             byte[] previousCipher = iv;
 
-            byte[] currentBlock = input.readNBytes(BLOCK_SIZE_BYTES);
-            if (currentBlock.length == 0) {
-                byte[] padded = new byte[BLOCK_SIZE_BYTES];
-                Arrays.fill(padded, (byte) BLOCK_SIZE_BYTES);
-                byte[] encrypted = cipher.encryptBlock(xorBlocks(padded, previousCipher));
-                output.write(encrypted);
-                return new GeneratedFile(outputPath, outputName);
-            }
-
             while (true) {
-                byte[] nextBlock = input.readNBytes(BLOCK_SIZE_BYTES);
+                byte[] block = input.readNBytes(BLOCK_SIZE_BYTES);
 
-                if (nextBlock.length == BLOCK_SIZE_BYTES) {
-                    byte[] encrypted = cipher.encryptBlock(xorBlocks(currentBlock, previousCipher));
+                if (block.length == BLOCK_SIZE_BYTES) {
+                    byte[] encrypted = cipher.encryptBlock(xorBlocks(block, previousCipher));
                     output.write(encrypted);
                     previousCipher = encrypted;
-                    currentBlock = nextBlock;
                 } else {
-                    byte[] encryptedCurrent = cipher.encryptBlock(xorBlocks(currentBlock, previousCipher));
-                    output.write(encryptedCurrent);
-                    previousCipher = encryptedCurrent;
+                    byte[] padded = new byte[BLOCK_SIZE_BYTES];
+                    System.arraycopy(block, 0, padded, 0, block.length);
 
-                    byte[] finalPlain = new byte[BLOCK_SIZE_BYTES];
-                    System.arraycopy(nextBlock, 0, finalPlain, 0, nextBlock.length);
-                    int padValue = BLOCK_SIZE_BYTES - nextBlock.length;
-                    Arrays.fill(finalPlain, nextBlock.length, BLOCK_SIZE_BYTES, (byte) padValue);
+                    byte padValue = (byte) (BLOCK_SIZE_BYTES - block.length);
+                    Arrays.fill(padded, block.length, BLOCK_SIZE_BYTES, padValue);
 
-                    byte[] encryptedFinal = cipher.encryptBlock(xorBlocks(finalPlain, previousCipher));
-                    output.write(encryptedFinal);
+                    byte[] encrypted = cipher.encryptBlock(xorBlocks(padded, previousCipher));
+                    output.write(encrypted);
                     break;
                 }
             }
@@ -182,7 +166,7 @@ public class Lab3Service {
         if (name.endsWith(".rc5")) {
             return name.substring(0, name.length() - 4);
         }
-        return name + ".dec";
+        return name;
     }
 
     private static byte[] hexToBytes(String hex) {
