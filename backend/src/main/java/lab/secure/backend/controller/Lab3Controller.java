@@ -1,15 +1,15 @@
 package lab.secure.backend.controller;
 
 import lab.secure.backend.service.Lab3Service;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
 
 @RestController
 @RequestMapping("/api/lab3")
@@ -22,45 +22,38 @@ public class Lab3Controller {
     }
 
     @PostMapping("/encrypt")
-    public ResponseEntity<StreamingResponseBody> encrypt(
+    public ResponseEntity<?> encrypt(
             @RequestParam("file") MultipartFile file,
             @RequestParam("password") String password
-    ) throws IOException {
-        Lab3Service.GeneratedFile result = lab3Service.encryptFile(file, password);
+    ) {
+        try {
+            Lab3Service.GeneratedFile result = lab3Service.encryptFile(file, password);
 
-        StreamingResponseBody stream = out -> {
-            try (var in = Files.newInputStream(result.path())) {
-                in.transferTo(out);
-            }
-        };
-
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"" + result.downloadFilename() + "\"")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .contentLength(Files.size(result.path()))
-                .body(stream);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            "attachment; filename=\"" + result.downloadFilename() + "\"")
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .body(new InputStreamResource(new ByteArrayInputStream(result.bytes())));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(e.getMessage());
+        }
     }
 
     @PostMapping("/decrypt")
-    public ResponseEntity<StreamingResponseBody> decrypt(
+    public ResponseEntity<?> decrypt(
             @RequestParam("file") MultipartFile file,
             @RequestParam("password") String password
-    ) throws IOException {
+    ) {
+        try {
+            Lab3Service.GeneratedFile result = lab3Service.decryptFile(file, password);
 
-        Lab3Service.GeneratedFile result = lab3Service.decryptFile(file, password);
-
-        StreamingResponseBody stream = out -> {
-            try (var in = Files.newInputStream(result.path())) {
-                in.transferTo(out);
-            }
-        };
-
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"" + result.downloadFilename() + "\"")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .contentLength(Files.size(result.path()))
-                .body(stream);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            "attachment; filename=\"" + result.downloadFilename() + "\"")
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .body(new InputStreamResource(new ByteArrayInputStream(result.bytes())));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(e.getMessage());
+        }
     }
 }

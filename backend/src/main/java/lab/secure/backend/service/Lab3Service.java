@@ -3,12 +3,10 @@ package lab.secure.backend.service;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 
@@ -31,114 +29,109 @@ public class Lab3Service {
         this.lab2Service = lab2Service;
     }
 
-    public record GeneratedFile(Path path, String downloadFilename) {
+    public record GeneratedFile(byte[] bytes, String downloadFilename) {
     }
 
     public GeneratedFile encryptFile(MultipartFile multipartFile, String passphrase) throws IOException {
-        byte[] key = deriveKey(passphrase);
+        byte[] plaintext = multipartFile.getBytes();
+        byte[] key = getKey(passphrase);
         Rc5Cipher cipher = new Rc5Cipher(key);
 
         String originalName = safeFileName(multipartFile.getOriginalFilename());
         String outputName = originalName + ".rc5";
-        Path outputPath = Files.createTempFile("lab3-encrypted-", ".rc5");
 
         byte[] iv = generateIv();
         byte[] encryptedIv = cipher.encryptBlock(iv);
 
-        try (InputStream input = multipartFile.getInputStream();
-             OutputStream output = Files.newOutputStream(outputPath)) {
+        ByteArrayOutputStream output = new ByteArrayOutputStream(plaintext.length + 2 * BLOCK_SIZE_BYTES);
+        output.write(encryptedIv);
 
-            output.write(encryptedIv);
+        byte[] previousCipher = iv;
+        int offset = 0;
 
-            byte[] previousCipher = iv;
+        while (offset + BLOCK_SIZE_BYTES <= plaintext.length) {
+            byte[] block = new byte[BLOCK_SIZE_BYTES];
+            System.arraycopy(plaintext, offset, block, 0, BLOCK_SIZE_BYTES);
 
-            while (true) {
-                byte[] block = input.readNBytes(BLOCK_SIZE_BYTES);
+            byte[] encrypted = cipher.encryptBlock(xorBlocks(block, previousCipher));
+            output.write(encrypted);
 
-                if (block.length == BLOCK_SIZE_BYTES) {
-                    byte[] encrypted = cipher.encryptBlock(xorBlocks(block, previousCipher));
-                    output.write(encrypted);
-                    previousCipher = encrypted;
-                } else {
-                    byte[] padded = new byte[BLOCK_SIZE_BYTES];
-                    System.arraycopy(block, 0, padded, 0, block.length);
-
-                    byte padValue = (byte) (BLOCK_SIZE_BYTES - block.length);
-                    Arrays.fill(padded, block.length, BLOCK_SIZE_BYTES, padValue);
-
-                    byte[] encrypted = cipher.encryptBlock(xorBlocks(padded, previousCipher));
-                    output.write(encrypted);
-                    break;
-                }
-            }
+            previousCipher = encrypted;
+            offset += BLOCK_SIZE_BYTES;
         }
 
-        return new GeneratedFile(outputPath, outputName);
+        int remaining = plaintext.length - offset;
+        byte[] padded = new byte[BLOCK_SIZE_BYTES];
+        if (remaining > 0) {
+            System.arraycopy(plaintext, offset, padded, 0, remaining);
+        }
+
+        byte padValue = (byte) (BLOCK_SIZE_BYTES - remaining);
+        Arrays.fill(padded, remaining, BLOCK_SIZE_BYTES, padValue);
+
+        byte[] finalBlock = cipher.encryptBlock(xorBlocks(padded, previousCipher));
+        output.write(finalBlock);
+
+        return new GeneratedFile(output.toByteArray(), outputName);
     }
 
     public GeneratedFile decryptFile(MultipartFile multipartFile, String passphrase) throws IOException {
-        byte[] key = deriveKey(passphrase);
+        byte[] ciphertext = multipartFile.getBytes();
+        byte[] key = getKey(passphrase);
         Rc5Cipher cipher = new Rc5Cipher(key);
 
         String originalName = safeFileName(multipartFile.getOriginalFilename());
         String outputName = stripRc5Suffix(originalName);
-        Path outputPath = Files.createTempFile("lab3-decrypted-", ".bin");
 
-        try (InputStream input = multipartFile.getInputStream();
-             OutputStream output = Files.newOutputStream(outputPath)) {
-
-            byte[] encryptedIv = input.readNBytes(BLOCK_SIZE_BYTES);
-            if (encryptedIv.length != BLOCK_SIZE_BYTES) {
-                throw new IOException("Invalid encrypted file: missing IV block");
-            }
-
-            byte[] previousCipher = cipher.decryptBlock(encryptedIv);
-            byte[] previousPlain = null;
-
-            while (true) {
-                byte[] cipherBlock = input.readNBytes(BLOCK_SIZE_BYTES);
-
-                if (cipherBlock.length == 0) {
-                    break;
-                }
-
-                if (cipherBlock.length != BLOCK_SIZE_BYTES) {
-                    throw new IOException("Invalid encrypted file: block size mismatch");
-                }
-
-                byte[] plainBlock = cipher.decryptBlock(cipherBlock);
-                plainBlock = xorBlocks(plainBlock, previousCipher);
-
-                if (previousPlain != null) {
-                    output.write(previousPlain);
-                }
-
-                previousPlain = plainBlock;
-                previousCipher = cipherBlock;
-            }
-
-            if (previousPlain == null) {
-                throw new IOException("Invalid encrypted file: no ciphertext blocks");
-            }
-
-            int padValue = previousPlain[BLOCK_SIZE_BYTES - 1] & 0xFF;
-            if (padValue < 1 || padValue > BLOCK_SIZE_BYTES) {
-                throw new IOException("Invalid padding");
-            }
-
-            for (int i = BLOCK_SIZE_BYTES - padValue; i < BLOCK_SIZE_BYTES; i++) {
-                if ((previousPlain[i] & 0xFF) != padValue) {
-                    throw new IOException("Invalid padding");
-                }
-            }
-
-            output.write(previousPlain, 0, BLOCK_SIZE_BYTES - padValue);
+        if (ciphertext.length < BLOCK_SIZE_BYTES) {
+            throw new IOException("Invalid encrypted file: missing IV block");
         }
 
-        return new GeneratedFile(outputPath, outputName);
+        int remainder = (ciphertext.length - BLOCK_SIZE_BYTES) % BLOCK_SIZE_BYTES;
+        if (remainder != 0) {
+            throw new IOException("Invalid encrypted file: block size mismatch");
+        }
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream(ciphertext.length);
+
+        byte[] encryptedIv = Arrays.copyOfRange(ciphertext, 0, BLOCK_SIZE_BYTES);
+        byte[] previousCipher = cipher.decryptBlock(encryptedIv);
+
+        byte[] previousPlain = null;
+
+        for (int offset = BLOCK_SIZE_BYTES; offset < ciphertext.length; offset += BLOCK_SIZE_BYTES) {
+            byte[] cipherBlock = Arrays.copyOfRange(ciphertext, offset, offset + BLOCK_SIZE_BYTES);
+            byte[] plainBlock = xorBlocks(cipher.decryptBlock(cipherBlock), previousCipher);
+
+            if (previousPlain != null) {
+                output.write(previousPlain);
+            }
+
+            previousPlain = plainBlock;
+            previousCipher = cipherBlock;
+        }
+
+        if (previousPlain == null) {
+            throw new IOException("Invalid encrypted file: no ciphertext blocks");
+        }
+
+        int padValue = previousPlain[BLOCK_SIZE_BYTES - 1] & 0xFF;
+        if (padValue < 1 || padValue > BLOCK_SIZE_BYTES) {
+            throw new IOException("Invalid padding. Password is wrong or file is damaged");
+        }
+
+        for (int i = BLOCK_SIZE_BYTES - padValue; i < BLOCK_SIZE_BYTES; i++) {
+            if ((previousPlain[i] & 0xFF) != padValue) {
+                throw new IOException("Invalid padding. Password is wrong or file is damaged");
+            }
+        }
+
+        output.write(previousPlain, 0, BLOCK_SIZE_BYTES - padValue);
+
+        return new GeneratedFile(output.toByteArray(), outputName);
     }
 
-    private byte[] deriveKey(String passphrase) {
+    private byte[] getKey(String passphrase) {
         String hashHex = lab2Service.md5(passphrase == null ? "" : passphrase);
         return hexToBytes(hashHex);
     }
@@ -148,6 +141,7 @@ public class Lab3Service {
         int c = 1013904223;
         int m = Integer.MAX_VALUE;
         long seed = System.currentTimeMillis();
+
         var nums = lab1Service.generatePseudoRandomSequence(2, a, c, m, seed);
         ByteBuffer buffer = ByteBuffer.allocate(16);
         buffer.putLong(nums.get(0));

@@ -5,11 +5,12 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      // any request starting with /api
       "/api": {
         target: "http://localhost:8080",
         changeOrigin: true,
-        secure: false
+        secure: false,
+        timeout: 120000,
+        proxyTimeout: 120000
       }
     }
   }

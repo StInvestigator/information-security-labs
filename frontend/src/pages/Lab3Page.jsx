@@ -73,7 +73,7 @@ export default function Lab3Page() {
     };
 
     const decryptFile = () => {
-        const defaultName = `decrypted-${fileToDecode?.name?.replace(/\.rc5$/i, "")}`;
+        const defaultName = `${fileToDecode?.name?.replace(/\.rc5$/i, "")}`;
         sendFile("/api/lab3/decrypt", fileToDecode, text, defaultName);
     };
 
